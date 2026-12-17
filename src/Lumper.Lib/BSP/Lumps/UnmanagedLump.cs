@@ -72,5 +72,33 @@ public class UnmanagedLump<T>(BspFile parent) : Lump<T>(parent), IUnmanagedLump
         }
     }
 
+    /// <summary>
+    /// Read the lump's bytes from its data stream, decompressing them if the lump is compressed.
+    /// </summary>
+    public byte[] ReadDecompressed()
+    {
+        if (Empty)
+            return [];
+
+        _ = DataStream.Seek(DataStreamOffset, SeekOrigin.Begin);
+
+        if (!IsCompressed)
+        {
+            byte[] data = new byte[DataStreamLength];
+            DataStream.ReadExactly(data);
+            return data;
+        }
+
+        using MemoryStream decompressed = Lzma.Decompress(DataStream);
+        if (decompressed.Length != UncompressedLength)
+        {
+            throw new InvalidDataException(
+                $"Lump {Type} decompressed to {decompressed.Length} bytes, header says {UncompressedLength}"
+            );
+        }
+
+        return decompressed.ToArray();
+    }
+
     public override bool Empty => DataStreamLength == 0;
 }

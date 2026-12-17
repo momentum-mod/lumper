@@ -423,6 +423,41 @@ public sealed partial class BspFile : IDisposable
         return Lumps[lumpType];
     }
 
+    /// <summary>
+    /// Replace an unmanaged lump with a <see cref="RawLump{T}"/> holding its decompressed bytes, so its data
+    /// can be edited. Returns the lump as-is if it's already a RawLump.
+    ///
+    /// The new lump keeps the old one's type, version, flags and compression state, and takes its place in
+    /// <see cref="Lumps"/> without changing the dictionary order.
+    /// </summary>
+    /// <exception cref="InvalidOperationException">The lump is a managed lump other than RawLump</exception>
+    public RawLump<BspLumpType> MaterializeLump(BspLumpType lumpType)
+    {
+        Lump<BspLumpType> lump = GetLump(lumpType);
+
+        if (lump is RawLump<BspLumpType> rawLump)
+            return rawLump;
+
+        if (lump is not UnmanagedLump<BspLumpType> unmanagedLump)
+        {
+            throw new InvalidOperationException(
+                $"Lump {lumpType} is a {lump.GetType().Name}, only unmanaged lumps can be materialized"
+            );
+        }
+
+        var materialized = new RawLump<BspLumpType>(this)
+        {
+            Type = lumpType,
+            Version = unmanagedLump.Version,
+            Flags = unmanagedLump.Flags,
+            IsCompressed = unmanagedLump.IsCompressed,
+            Data = unmanagedLump.ReadDecompressed(),
+        };
+
+        Lumps[lumpType] = materialized;
+        return materialized;
+    }
+
     // I tried to refactor a bunch of code to use URIs everywhere but was a big hassle and Uri ctor apparently
     // doesn't handle escaped stuff well... just sticking with strings
     private static string GetUnescapedFilePathString(string path)
