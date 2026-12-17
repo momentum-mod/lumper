@@ -9,7 +9,6 @@ using Lumper.Lib.Bsp.Lumps;
 using Lumper.Lib.Bsp.Lumps.BspLumps;
 using Newtonsoft.Json;
 using NLog;
-using SharpCompress.Compressors.LZMA;
 
 /// <summary>
 /// Handles decompressing and fills lumps with data
@@ -58,7 +57,7 @@ public abstract class LumpReader(Stream input) : BinaryReader(input, encoding: B
         }
         else if (lumpHeader.Compressed)
         {
-            MemoryStream decompressedStream = Decompress();
+            MemoryStream decompressedStream = Lzma.Decompress(BaseStream);
             reader = new BinaryReader(decompressedStream);
             lumpStreamLength = decompressedStream.Length;
         }
@@ -94,27 +93,5 @@ public abstract class LumpReader(Stream input) : BinaryReader(input, encoding: B
         {
             Logger.Error(ex, "Failed to serialize to JSON");
         }
-    }
-
-    private MemoryStream Decompress()
-    {
-        MemoryStream decompressedStream = new();
-
-        const string magic = "LZMA";
-        if (BspFile.Encoding.GetString(ReadBytes(magic.Length)) != magic)
-            throw new InvalidDataException("Failed to decompress: Lump doesn't look like it was LZMA compressed");
-
-        uint actualSize = ReadUInt32();
-        uint lzmaSize = ReadUInt32();
-        byte[] properties = new byte[5];
-
-        _ = Read(properties, 0, 5);
-
-        var lzmaStream = LzmaStream.Create(properties, BaseStream, lzmaSize, actualSize);
-        lzmaStream.CopyTo(decompressedStream);
-        decompressedStream.Flush();
-        decompressedStream.Seek(0, SeekOrigin.Begin);
-
-        return decompressedStream;
     }
 }
