@@ -111,43 +111,7 @@ public sealed class GeometrySnapshot
         if (Models.Count == 0)
             errors.Add($"{Models.Name} is empty");
 
-        // Lumps the engine indexes by face number
-        CheckCount(errors, FacesHdr, Faces);
-        CheckCount(errors, FaceBrushList, Faces);
-        CheckCount(errors, FaceIds, Faces);
-        CheckCount(errors, FaceMacroTextureInfo, Faces);
-
-        // Lumps the engine indexes by leaf number
-        CheckCount(errors, LeafAmbientIndex, Leafs);
-        CheckCount(errors, LeafAmbientIndexHdr, Leafs);
-        CheckCount(errors, LeafMinDistToWater, Leafs);
-
-        // One vertex normal index per face vertex, in face order
-        if (VertNormalIndices is not null)
-        {
-            long faceVertices = 0;
-            for (int i = 0; i < Faces.Count; i++)
-                faceVertices += Faces[i].NumEdges;
-
-            if (VertNormalIndices.Count != faceVertices)
-            {
-                errors.Add(
-                    $"{VertNormalIndices.Name} has {VertNormalIndices.Count} entries, but the faces have "
-                        + $"{faceVertices} vertices"
-                );
-            }
-
-            if (VertNormals is null)
-                errors.Add(
-                    $"{VertNormalIndices.Name} has entries but {BrushEntityLumps.Name(BspLumpType.Vertnormals)} is empty"
-                );
-        }
-        else if (VertNormals is not null)
-        {
-            errors.Add(
-                $"{VertNormals.Name} has entries but {BrushEntityLumps.Name(BspLumpType.Vertnormalindices)} is empty"
-            );
-        }
+        BspIntegrityChecker.CheckParallelCounts(this, errors);
 
         // Leaves after v0 keep their ambient lighting in a separate lump, indexed per leaf. Without the index,
         // the lighting lump has one sample per leaf, which we don't support appending to.
@@ -158,14 +122,6 @@ public sealed class GeometrySnapshot
         }
 
         return errors;
-    }
-
-    private static void CheckCount<T, TParent>(List<string> errors, LumpArray<T>? lump, LumpArray<TParent> parent)
-    {
-        if (lump is not null && lump.Count != parent.Count)
-        {
-            errors.Add($"{lump.Name} has {lump.Count} entries but {parent.Name} has {parent.Count}, they must match");
-        }
     }
 
     private static void CheckAmbientLighting(
