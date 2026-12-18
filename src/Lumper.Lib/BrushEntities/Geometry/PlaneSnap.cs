@@ -92,6 +92,18 @@ public static class PlaneSnap
         return SnapPlane(plane.Translate(-origin));
     }
 
+    /// <summary>
+    /// Whether two planes are the same as far as vbsp is concerned: each normal component within
+    /// <see cref="NormalEpsilon"/> and the distances within <see cref="DistEpsilon"/>.
+    /// </summary>
+    public static bool AreEqual(PlaneD a, PlaneD b)
+    {
+        return Math.Abs(a.Normal.X - b.Normal.X) < NormalEpsilon
+            && Math.Abs(a.Normal.Y - b.Normal.Y) < NormalEpsilon
+            && Math.Abs(a.Normal.Z - b.Normal.Z) < NormalEpsilon
+            && Math.Abs(a.Dist - b.Dist) < DistEpsilon;
+    }
+
     private static double SnapDist(double dist)
     {
         double rounded = RoundInt(dist);
