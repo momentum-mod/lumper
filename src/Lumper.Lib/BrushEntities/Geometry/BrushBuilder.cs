@@ -11,8 +11,9 @@ using Lumper.Lib.BrushEntities.Export;
 ///
 /// Per solid: each side's plane is made from its three points and snapped; each side's polygon is the plane's base
 /// winding chopped by every other side. A side whose polygon comes out empty is redundant (or contradicts another
-/// side), which is how a concave shape written as one solid shows up. Brushes are then moved to the entity's local
-/// space by shifting and snapping the planes again and rebuilding the polygons.
+/// side), which is how a concave shape written as one solid shows up. Bevels are added (see <see cref="BrushBevels"/>),
+/// then the brushes are moved to the entity's local space by shifting and snapping the planes again and rebuilding
+/// the polygons.
 /// </summary>
 public static class BrushBuilder
 {
@@ -105,7 +106,12 @@ public static class BrushBuilder
             }
         }
 
-        Winding[] windings = BuildWindings(where, solid, planes);
+        Winding[] windings = SideWindings(
+            where,
+            solid,
+            Windings(planes, null),
+            [.. Enumerable.Range(0, planes.Length).Select(i => (int?)i)]
+        );
         (Vec3d mins, Vec3d maxs) = Bounds(windings);
 
         // An open solid keeps parts of the huge base windings
@@ -117,32 +123,48 @@ public static class BrushBuilder
         return new WorldBrush(solid, planes, windings, mins, maxs);
     }
 
-    // Each side's polygon: its base winding chopped by every other side, as vbsp does with a 0.01 epsilon
-    private static Winding[] BuildWindings(string where, ExportSolid solid, PlaneD[] planes)
+    // Each side's polygon: its base winding chopped by every other side except bevels, as vbsp does with a 0.01
+    // epsilon. Null where nothing is left.
+    private static Winding?[] Windings(PlaneD[] planes, bool[]? isBevel)
     {
-        var windings = new Winding[planes.Length];
+        var windings = new Winding?[planes.Length];
         for (int i = 0; i < planes.Length; i++)
         {
             var winding = Winding.ForPlane(planes[i]);
             for (int j = 0; j < planes.Length && winding is not null; j++)
             {
-                if (i != j)
+                if (i != j && isBevel?[j] != true)
                     winding = winding.Chop(-planes[j], Winding.BrushClipEpsilon);
-            }
-
-            if (winding is null || winding.Count < 3 || winding.Area() < MinArea)
-            {
-                throw new BrushBuildException(
-                    where,
-                    $"{Describe(solid.Sides[i])} isn't part of the solid's surface. Its plane is redundant or "
-                        + "contradicts the other sides; a concave shape needs one solid per convex piece"
-                );
             }
 
             windings[i] = winding;
         }
 
         return windings;
+    }
+
+    // The polygons of a solid's own sides, which must all be part of its surface
+    private static Winding[] SideWindings(string where, ExportSolid solid, Winding?[] windings, int?[] sources)
+    {
+        List<Winding> sideWindings = [];
+        for (int i = 0; i < windings.Length; i++)
+        {
+            if (sources[i] is not { } source)
+                continue;
+
+            if (windings[i] is not { Count: >= 3 } winding || winding.Area() < MinArea)
+            {
+                throw new BrushBuildException(
+                    where,
+                    $"{Describe(solid.Sides[source])} isn't part of the solid's surface. Its plane is redundant or "
+                        + "contradicts the other sides; a concave shape needs one solid per convex piece"
+                );
+            }
+
+            sideWindings.Add(winding);
+        }
+
+        return [.. sideWindings];
     }
 
     // Origin brush centre (truncated to integers, as vbsp writes it) > origin key > centre of the solids' bounds
@@ -173,23 +195,30 @@ public static class BrushBuilder
     private static ConvexBrush ToLocal(ExportEntity entity, WorldBrush brush, Vec3d origin)
     {
         string where = $"{entity.Describe()}, {brush.Solid.Describe()}";
-        PlaneD[] planes = [.. brush.Planes.Select(p => PlaneSnap.ToLocal(p, origin))];
-        Winding[] windings = BuildWindings(where, brush.Solid, planes);
-        (Vec3d mins, Vec3d maxs) = Bounds(windings);
+
+        // vbsp adds bevels in world space, then moves every side, bevels included, to local space
+        List<BrushBevels.Side> bevelled = BrushBevels.Add(brush.Planes, brush.Windings, brush.Mins, brush.Maxs);
+        PlaneD[] planes = [.. bevelled.Select(side => PlaneSnap.ToLocal(side.Plane, origin))];
+        int?[] sources = [.. bevelled.Select(side => side.Source)];
+
+        // Only the brush's own sides shape it; bevel polygons are only used for the thin flag
+        Winding?[] windings = Windings(planes, [.. sources.Select(s => s is null)]);
+        Winding[] sideWindings = SideWindings(where, brush.Solid, windings, sources);
+        (Vec3d mins, Vec3d maxs) = Bounds(sideWindings);
 
         return new ConvexBrush
         {
             Solid = brush.Solid,
             Sides =
             [
-                .. brush.Solid.Sides.Select(
-                    (side, i) =>
+                .. planes.Select(
+                    (plane, i) =>
                         new ConvexBrushSide
                         {
-                            Side = side,
-                            Plane = planes[i],
+                            Side = sources[i] is { } source ? brush.Solid.Sides[source] : null,
+                            Plane = plane,
                             Winding = windings[i],
-                            Thin = IsThin(windings[i]),
+                            Thin = windings[i] is { } w && IsThin(w),
                         }
                 ),
             ],

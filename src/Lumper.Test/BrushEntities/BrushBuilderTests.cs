@@ -5,11 +5,15 @@ using Lumper.Lib.BrushEntities.Bsp;
 using Lumper.Lib.BrushEntities.Export;
 using Lumper.Lib.BrushEntities.Geometry;
 using Lumper.Lib.Bsp;
+using static Lumper.Test.BrushEntities.TestSolids;
 
 [TestFixture]
 public class BrushBuilderTests
 {
     private const int MaxCoord = 16384;
+
+    // Where the sides of TestSolids.Box (top, bottom, -X, +X, -Y, +Y) end up after the axial reordering
+    private static readonly int[] BoxSideOrder = [2, 3, 4, 5, 1, 0];
 
     [Test]
     public void BuildsBox()
@@ -25,27 +29,31 @@ public class BrushBuilderTests
             Assert.That(geometry.OriginSource, Is.EqualTo(OriginSource.OriginKey));
             Assert.That((geometry.Mins, geometry.Maxs), Is.EqualTo((new Vec3d(-32, -32, -32), new Vec3d(32, 32, 32))));
             Assert.That((brush.Mins, brush.Maxs), Is.EqualTo((geometry.Mins, geometry.Maxs)));
+            // Axial sides are reordered to -X, +X, -Y, +Y, -Z, +Z
             Assert.That(
                 brush.Sides.Select(s => s.Plane),
                 Is.EqualTo(
                     new PlaneD[]
                     {
-                        new(new Vec3d(0, 0, 1), 32),
-                        new(new Vec3d(0, 0, -1), 32),
                         new(new Vec3d(-1, 0, 0), 32),
                         new(new Vec3d(1, 0, 0), 32),
                         new(new Vec3d(0, -1, 0), 32),
                         new(new Vec3d(0, 1, 0), 32),
+                        new(new Vec3d(0, 0, -1), 32),
+                        new(new Vec3d(0, 0, 1), 32),
                     }
                 )
             );
-            Assert.That(brush.Sides.Select(s => s.Winding.Area()), Has.All.EqualTo(64 * 64));
+            Assert.That(
+                brush.Sides.Select(s => s.Side),
+                Is.EqualTo(BoxSideOrder.Select(i => entity.Solids[0].Sides[i]))
+            );
+            Assert.That(brush.Sides.Select(s => s.Winding!.Area()), Has.All.EqualTo(64 * 64));
             Assert.That(brush.Sides.Select(s => s.Thin), Has.All.False);
-            Assert.That(brush.Sides.Select(s => s.Side), Is.EqualTo(entity.Solids[0].Sides));
 
             // Polygons face out of the brush, like the planes
             Assert.That(
-                brush.Sides.Select(s => PlaneD.FromPoints(s.Winding[0], s.Winding[1], s.Winding[2])!.Value.Normal),
+                brush.Sides.Select(s => PlaneD.FromPoints(s.Winding![0], s.Winding[1], s.Winding[2])!.Value.Normal),
                 Is.EqualTo(brush.Sides.Select(s => s.Plane.Normal))
             );
         }
@@ -96,11 +104,12 @@ public class BrushBuilderTests
     {
         ConvexBrush brush = BrushBuilder.Build(Entity(null, Box(0, 0, 0, 256, 256, height)), MaxCoord).Brushes[0];
 
-        // Top and bottom have 256-unit edges; the four vertical sides have edges as long as the box is tall
+        // The four vertical sides (first, in -X, +X, -Y, +Y order) have edges as long as the box is tall; top and
+        // bottom have 256-unit edges
         Assert.That(
             brush.Sides.Select(s => s.Thin),
             Is.EqualTo(
-                new[] { false, false, verticalSidesThin, verticalSidesThin, verticalSidesThin, verticalSidesThin }
+                new[] { verticalSidesThin, verticalSidesThin, verticalSidesThin, verticalSidesThin, false, false }
             )
         );
     }
@@ -284,14 +293,14 @@ public class BrushBuilderTests
         ];
         HashSet<DBrushSide> matched = [];
 
-        foreach (ConvexBrushSide side in ours.Sides)
+        foreach (ConvexBrushSide side in ours.Sides.Where(side => !side.IsBevel))
         {
             DBrushSide? hit = vbspSides
                 .Cast<DBrushSide?>()
                 .FirstOrDefault(v => SamePlane(s.Planes[(int)v!.Value.PlaneNum], side.Plane));
             if (hit is not { } vbspSide)
             {
-                problems.Add($"{name} side {side.Side.Id}: plane {side.Plane} isn't a side of vbsp's brush");
+                problems.Add($"{name} side {side.Side!.Id}: plane {side.Plane} isn't a side of vbsp's brush");
                 continue;
             }
 
@@ -301,9 +310,9 @@ public class BrushBuilderTests
             if (
                 storesThin
                 && vbspThin != side.Thin
-                && !(vbspThin && VbspOnlyThin.Contains((map.Game, side.Side.Id!.Value)))
+                && !(vbspThin && VbspOnlyThin.Contains((map.Game, side.Side!.Id!.Value)))
             )
-                problems.Add($"{name} side {side.Side.Id}: thin is {side.Thin}, vbsp's is {vbspThin}");
+                problems.Add($"{name} side {side.Side!.Id}: thin is {side.Thin}, vbsp's is {vbspThin}");
         }
 
         foreach (DBrushSide extra in vbspSides.Where(v => !matched.Contains(v)))
@@ -362,55 +371,5 @@ public class BrushBuilderTests
     {
         BrushBuildException ex = Assert.Throws<BrushBuildException>(() => BrushBuilder.Build(entity, maxCoord));
         Assert.That(ex.Message, Is.EqualTo($"trigger_multiple 'test' (line 3), solid 1 (line 5) {problem}"));
-    }
-
-    private static ExportEntity Entity(Vec3d? origin, params ExportSolid[] solids)
-    {
-        var entity = new ExportEntity
-        {
-            ClassName = "trigger_multiple",
-            TriggerMakerId = "test",
-            Origin = origin,
-            Line = 3,
-        };
-        entity.KeyValues.Add(new KeyValuePair<string, string>("targetname", "test"));
-        entity.Solids.AddRange(solids);
-        return entity;
-    }
-
-    // An axis-aligned box, sides in Hammer's order: top, bottom, -X, +X, -Y, +Y
-    private static ExportSolid Box(
-        double x0,
-        double y0,
-        double z0,
-        double x1,
-        double y1,
-        double z1,
-        string material = "TOOLS/TOOLSTRIGGER"
-    )
-    {
-        var solid = new ExportSolid { Id = 1, Line = 5 };
-        solid.Sides.AddRange(
-            [
-                Side(new Vec3d(x0, y0, z1), new Vec3d(x0, y1, z1), new Vec3d(x1, y1, z1), 1, material),
-                Side(new Vec3d(x0, y1, z0), new Vec3d(x0, y0, z0), new Vec3d(x1, y0, z0), 2, material),
-                Side(new Vec3d(x0, y0, z0), new Vec3d(x0, y1, z0), new Vec3d(x0, y1, z1), 3, material),
-                Side(new Vec3d(x1, y1, z0), new Vec3d(x1, y0, z0), new Vec3d(x1, y0, z1), 4, material),
-                Side(new Vec3d(x1, y0, z0), new Vec3d(x0, y0, z0), new Vec3d(x0, y0, z1), 5, material),
-                Side(new Vec3d(x0, y1, z0), new Vec3d(x1, y1, z0), new Vec3d(x1, y1, z1), 6, material),
-            ]
-        );
-        return solid;
-    }
-
-    private static ExportSide Side(Vec3d p0, Vec3d p1, Vec3d p2, int id, string material = "TOOLS/TOOLSTRIGGER")
-    {
-        return new ExportSide
-        {
-            Id = id,
-            Points = [p0, p1, p2],
-            Material = material,
-            Line = 7,
-        };
     }
 }
