@@ -17,6 +17,12 @@ public static partial class TriggerConfigs
     /// </summary>
     public static BrushEntityExport For(TriggerMakerMap map)
     {
+        return For(map.BspVersion);
+    }
+
+    /// <summary>The config for a map of this BSP version, for maps vbsp didn't compile the triggers into.</summary>
+    public static BrushEntityExport For(int bspVersion)
+    {
         using FileStream stream = File.OpenRead(TestAssets.TriggerMakerVmf);
         VmfNode root = VmfReader.Parse(stream);
 
@@ -24,7 +30,7 @@ public static partial class TriggerConfigs
             !node.Name.Equals("entity", StringComparison.OrdinalIgnoreCase)
             || node.Get("targetname") is not { } name
             || !TestEntityName().IsMatch(name)
-            || (name.StartsWith("tm_26b_", StringComparison.Ordinal) && map.BspVersion < 25)
+            || (name.StartsWith("tm_26b_", StringComparison.Ordinal) && bspVersion < 25)
         );
 
         foreach (
