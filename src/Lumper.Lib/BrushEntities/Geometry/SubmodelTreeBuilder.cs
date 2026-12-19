@@ -13,7 +13,8 @@ using System.Linq;
 /// candidate in brush and side order wins. Only planes that cut the node's volume in two count. Brushes are
 /// split across the plane and the build goes on in each half until no candidate is left, which makes a leaf.
 ///
-/// Like vbsp, the brush list comes out reversed in each half, and that order decides later ties.
+/// Like vbsp, the brush list comes out reversed in each half, and that order decides later ties. Bounds and
+/// faces then come from the tree's portals (see <see cref="TreePortals"/> and <see cref="TreeFaces"/>).
 ///
 /// vbsp also carves overlapping brushes into pieces first. This doesn't: overlapping brushes are kept as they
 /// are, which is harmless for triggers. Without overlaps, vbsp's carving leaves the brushes in their order.
@@ -38,6 +39,7 @@ public static class SubmodelTreeBuilder
             throw new ArgumentException("A brush entity needs at least one brush", nameof(brushes));
 
         List<BspBrush> list = [.. brushes.Select((b, i) => FromTreeBrush(b, i, planes))];
+        int[][] sidePlanes = [.. list.Select(b => b.Sides.Select(s => s.PlaneNum).ToArray())];
         var context = new Context(planes, maxCoord, brushes);
 
         var max = new Vec3d(maxCoord, maxCoord, maxCoord);
@@ -65,13 +67,15 @@ public static class SubmodelTreeBuilder
         List<TreeLeaf> leaves = [];
         Number(rootNode, nodes, leaves);
 
-        return new SubmodelTree
+        var tree = new SubmodelTree
         {
             Root = rootNode,
             Nodes = nodes,
             Leaves = leaves,
             Outside = outside,
         };
+        TreeFaces.Build(tree, brushes, sidePlanes, planes);
+        return tree;
     }
 
     private sealed record Context(PlaneIndex Planes, int MaxCoord, IReadOnlyList<TreeBrush> Brushes);
@@ -92,7 +96,7 @@ public static class SubmodelTreeBuilder
                             Winding = side.Winding,
                             Bevel = side.IsBevel,
                             Visible = side.Winding is not null,
-                            Translucent = brush.Translucent?[i] ?? false,
+                            Translucent = brush.Side(i).Translucent,
                             Source = side,
                         }
                 ),

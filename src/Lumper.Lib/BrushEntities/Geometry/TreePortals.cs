@@ -13,6 +13,12 @@ internal sealed class Portal
     /// <summary>The node whose plane this is on, null for the outer box.</summary>
     public TreeNode? OnNode { get; init; }
 
+    /// <summary>The brush side the portal shows, if any; see <see cref="TreeFaces"/>.</summary>
+    public (int Brush, int Side)? Side { get; set; }
+
+    /// <summary>Whether <see cref="Side"/> was looked for.</summary>
+    public bool SideFound { get; set; }
+
     public TreeElement Front { get; private set; } = null!;
 
     public TreeElement Back { get; private set; } = null!;

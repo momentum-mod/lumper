@@ -174,12 +174,8 @@ public class SubmodelTreeBuilderTests
         ConvexBrush brush = BrushBuilder.Build(Entity(Vec3d.Zero, Box(-32, -32, -32, 32, 32, 32)), MaxCoord).Brushes[0];
 
         // The -X side comes first, so it would otherwise be the first split
-        bool[] translucent = [.. brush.Sides.Select((_, i) => i == 0)];
-        SubmodelTree tree = SubmodelTreeBuilder.Build(
-            [new TreeBrush(brush, 1, translucent)],
-            new PlaneIndex(),
-            MaxCoord
-        );
+        TreeSide[] sides = [.. brush.Sides.Select((_, i) => new TreeSide(0, Translucent: i == 0))];
+        SubmodelTree tree = SubmodelTreeBuilder.Build([new TreeBrush(brush, 1, sides)], new PlaneIndex(), MaxCoord);
 
         using (Assert.EnterMultipleScope())
         {

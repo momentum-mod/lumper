@@ -73,25 +73,83 @@ public static class VbspTrees
     }
 
     /// <summary>
-    /// Build our tree for an entity vbsp compiled as a model, with brush contents taken from vbsp's brushes
-    /// (resolving them from materials comes later).
+    /// Build our tree for an entity vbsp compiled as a model. Brush contents and side texinfos are taken from
+    /// vbsp's brushes (resolving them from materials comes later): each side gets the texinfo of vbsp's side on
+    /// the same plane, so faces can be compared by texinfo.
     /// </summary>
     public static SubmodelTree BuildOurs(GeometrySnapshot s, ExportEntity entity, int model, PlaneIndex planes)
     {
         BrushEntityGeometry geometry = BrushBuilder.Build(entity, s.Format.MaxCoord);
         List<uint> vbspBrushes = Brushes(s, model);
-        List<TreeBrush> brushes =
-        [
-            .. geometry.Brushes.Select(
-                (brush, i) =>
-                    new TreeBrush(
-                        brush,
-                        s.Brushes[(int)vbspBrushes[i]].Contents,
-                        [.. brush.Sides.Select(side => side.Side?.Translucent == true)]
-                    )
-            ),
-        ];
+        List<TreeBrush> brushes = [];
+        for (int i = 0; i < geometry.Brushes.Count; i++)
+        {
+            ConvexBrush brush = geometry.Brushes[i];
+            DBrush vbsp = s.Brushes[(int)vbspBrushes[i]];
+            List<DBrushSide> vbspSides =
+            [
+                .. Enumerable
+                    .Range(vbsp.FirstSide, vbsp.NumSides)
+                    .Select(k => s.BrushSides[k])
+                    .Where(k => k.Bevel == 0),
+            ];
+
+            List<TreeSide> sides = [];
+            foreach (ConvexBrushSide side in brush.Sides)
+            {
+                if (side.Side is not { } exportSide)
+                {
+                    sides.Add(default);
+                    continue;
+                }
+
+                int planeNum = planes.Find(side.Plane);
+                int texInfo = vbspSides.First(v => v.PlaneNum == planeNum).TexInfo;
+                bool nodraw =
+                    exportSide.Nodraw == true
+                    || exportSide.Material.Equals("TOOLS/TOOLSNODRAW", StringComparison.OrdinalIgnoreCase);
+                sides.Add(new TreeSide(texInfo, exportSide.Translucent == true, nodraw));
+            }
+
+            brushes.Add(new TreeBrush(brush, vbsp.Contents, sides));
+        }
+
         return SubmodelTreeBuilder.Build(brushes, planes, s.Format.MaxCoord);
+    }
+
+    /// <summary>A face's polygon, from the map's surfedges.</summary>
+    public static List<Vec3d> Polygon(GeometrySnapshot s, DFace face)
+    {
+        return
+        [
+            .. Enumerable
+                .Range(face.FirstEdge, face.NumEdges)
+                .Select(k =>
+                {
+                    int surfedge = s.Surfedges[k];
+                    DEdge edge = s.Edges[Math.Abs(surfedge)];
+                    return Vec3d.FromVector3(s.Vertexes[(int)(surfedge >= 0 ? edge.V0 : edge.V1)]);
+                }),
+        ];
+    }
+
+    /// <summary>A model's nodes, depth first, front child first, as vbsp writes them.</summary>
+    public static List<DNode> Nodes(GeometrySnapshot s, int model)
+    {
+        List<DNode> nodes = [];
+        void Walk(int index)
+        {
+            DNode node = s.Nodes[index];
+            nodes.Add(node);
+            foreach (int child in (int[])[node.Child0, node.Child1])
+            {
+                if (child >= 0)
+                    Walk(child);
+            }
+        }
+
+        Walk(s.Models[model].HeadNode);
+        return nodes;
     }
 
     /// <summary>Our nodes and leaves in the order <see cref="Elements"/> lists vbsp's.</summary>
