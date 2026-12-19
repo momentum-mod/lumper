@@ -34,11 +34,17 @@ public static class BrushEntityWriter
     /// <param name="bsp">The map</param>
     /// <param name="entities">The entities, added in order</param>
     /// <param name="dryRun">Stage and check everything, but leave the map unchanged</param>
+    /// <param name="entityStaged">Called after each entity is staged or skipped, for progress</param>
     /// <exception cref="UnsupportedBspFormatException">The map's format isn't supported</exception>
     /// <exception cref="BspPreconditionException">The map's lumps are inconsistent</exception>
     /// <exception cref="BrushBuildException">An entity's solid isn't a valid convex brush</exception>
     /// <exception cref="BrushEntityWriteException">The result would break a limit or fail the integrity check</exception>
-    public static BrushEntityWriteResult Write(BspFile bsp, IReadOnlyList<ExportEntity> entities, bool dryRun = false)
+    public static BrushEntityWriteResult Write(
+        BspFile bsp,
+        IReadOnlyList<ExportEntity> entities,
+        bool dryRun = false,
+        Action? entityStaged = null
+    )
     {
         var snapshot = GeometrySnapshot.Load(bsp);
         EntityLump entityLump =
@@ -52,12 +58,14 @@ public static class BrushEntityWriter
             if (entity.Solids.Count == 0)
             {
                 warnings.Add($"{entity.Describe()} has no solids, so it's a point entity; skipped");
+                entityStaged?.Invoke();
                 continue;
             }
 
             BrushEntityGeometry geometry = BrushBuilder.Build(entity, snapshot.Format.MaxCoord, stage.Planes.Index);
             SubmodelTree tree = stage.AddModel(geometry, out int model);
             built.Add((entity, geometry, tree, model));
+            entityStaged?.Invoke();
         }
 
         // Sides without a face take an existing texinfo where they can, so they go after every face
