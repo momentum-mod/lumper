@@ -22,14 +22,29 @@ public sealed class SubmodelTree
     public required IReadOnlyList<TreeNode> Nodes { get; init; }
 
     public required IReadOnlyList<TreeLeaf> Leaves { get; init; }
+
+    /// <summary>The space beyond the padded box around the brushes; not part of the tree.</summary>
+    internal TreeLeaf Outside { get; init; } = null!;
 }
 
 public abstract class TreeElement
 {
     public TreeNode? Parent { get; internal set; }
 
+    /// <summary>
+    /// Bounds of the element's part of the box around the brushes, padded by 8 units: the padded box cut by the
+    /// planes above, as vbsp computes them.
+    /// </summary>
+    public Vec3d Mins { get; internal set; }
+
+    /// <summary>See <see cref="Mins"/>.</summary>
+    public Vec3d Maxs { get; internal set; }
+
     /// <summary>The region of space this covers, as a convex polytope.</summary>
     internal BspBrush Volume { get; set; } = null!;
+
+    /// <summary>The portals on the element's boundary. Emptied for nodes once their children have them.</summary>
+    internal List<Portal> Portals { get; } = [];
 }
 
 public sealed class TreeNode : TreeElement

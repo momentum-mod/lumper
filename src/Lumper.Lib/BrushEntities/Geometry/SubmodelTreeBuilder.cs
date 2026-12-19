@@ -52,6 +52,15 @@ public static class SubmodelTreeBuilder
         if (top is not TreeNode rootNode)
             throw new InvalidOperationException("The tree has no node, which the engine can't load");
 
+        // Portals and bounds start from the brushes' bounds
+        var outside = new TreeLeaf { Contents = 0, Brushes = [] };
+        TreePortals.Build(
+            rootNode,
+            outside,
+            list.Select(b => b.Mins).Aggregate(Vec3d.Min),
+            list.Select(b => b.Maxs).Aggregate(Vec3d.Max)
+        );
+
         List<TreeNode> nodes = [];
         List<TreeLeaf> leaves = [];
         Number(rootNode, nodes, leaves);
@@ -61,6 +70,7 @@ public static class SubmodelTreeBuilder
             Root = rootNode,
             Nodes = nodes,
             Leaves = leaves,
+            Outside = outside,
         };
     }
 
