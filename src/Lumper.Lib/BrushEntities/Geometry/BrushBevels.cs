@@ -40,25 +40,36 @@ public static class BrushBevels
     /// <param name="windings">The sides' polygons</param>
     /// <param name="mins">Brush bounds</param>
     /// <param name="maxs">Brush bounds</param>
+    /// <param name="stored">
+    /// Plane numbering to take new bevels' planes from, as vbsp does; null to only snap them
+    /// </param>
     /// <returns>The brush's sides and bevels, axial ones first</returns>
-    public static List<Side> Add(IReadOnlyList<PlaneD> planes, IReadOnlyList<Winding> windings, Vec3d mins, Vec3d maxs)
+    public static List<Side> Add(
+        IReadOnlyList<PlaneD> planes,
+        IReadOnlyList<Winding> windings,
+        Vec3d mins,
+        Vec3d maxs,
+        PlaneIndex? stored = null
+    )
     {
+        PlaneD Resolve(PlaneD plane) => stored?.Resolve(plane) ?? PlaneSnap.SnapPlane(plane);
+
         List<Side> sides = [];
         for (int i = 0; i < planes.Count; i++)
             sides.Add(new Side(planes[i], windings[i], i));
 
-        AddAxialBevels(sides, mins, maxs);
+        AddAxialBevels(sides, mins, maxs, Resolve);
 
         // A box has nothing else to bevel
         if (sides.Count == 6)
             return sides;
 
-        AddEdgeBevels(sides);
+        AddEdgeBevels(sides, Resolve);
         return sides;
     }
 
     // Make sure each axial direction has a plane, and move them to the front in canonical order
-    private static void AddAxialBevels(List<Side> sides, Vec3d mins, Vec3d maxs)
+    private static void AddAxialBevels(List<Side> sides, Vec3d mins, Vec3d maxs, Func<PlaneD, PlaneD> resolve)
     {
         int order = 0;
         for (int axis = 0; axis < 3; axis++)
@@ -69,7 +80,7 @@ public static class BrushBevels
                 if (i == -1)
                 {
                     double dist = dir == 1 ? maxs[axis] : -mins[axis];
-                    sides.Add(new Side(PlaneSnap.SnapPlane(new PlaneD(AxisVector(axis, dir), dist)), null, null));
+                    sides.Add(new Side(resolve(new PlaneD(AxisVector(axis, dir), dist)), null, null));
                     i = sides.Count - 1;
                 }
 
@@ -81,7 +92,7 @@ public static class BrushBevels
 
     // For each non-axial edge of a non-axial side, try the six planes through the edge that are parallel to an
     // axis. One that has the whole brush behind it is a bevel.
-    private static void AddEdgeBevels(List<Side> sides)
+    private static void AddEdgeBevels(List<Side> sides, Func<PlaneD, PlaneD> resolve)
     {
         // Bevels added here have no polygon, so the loop doesn't look at them even though it runs over them
         for (int i = 6; i < sides.Count; i++)
@@ -114,7 +125,7 @@ public static class BrushBevels
                         normal /= normalLength;
                         var bevel = new PlaneD(normal, Vec3d.Dot(winding[j], normal));
                         if (IsOuterHull(sides, bevel))
-                            sides.Add(new Side(PlaneSnap.SnapPlane(bevel), null, null));
+                            sides.Add(new Side(resolve(bevel), null, null));
                     }
                 }
             }

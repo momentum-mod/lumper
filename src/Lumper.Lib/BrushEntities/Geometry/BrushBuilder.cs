@@ -29,10 +29,14 @@ public static class BrushBuilder
     /// <summary>Build an entity's brushes.</summary>
     /// <param name="entity">Entity from the export</param>
     /// <param name="maxCoord">Largest coordinate the map allows, see <see cref="Bsp.BspFormat.MaxCoord"/></param>
+    /// <param name="planes">
+    /// The map's plane numbering, if building for a map. Like vbsp, planes then take the values of the matching
+    /// stored planes, and the brushes' final planes are added to it. Null to build on snapped planes alone.
+    /// </param>
     /// <exception cref="BrushBuildException">A solid isn't a valid convex brush</exception>
-    public static BrushEntityGeometry Build(ExportEntity entity, int maxCoord)
+    public static BrushEntityGeometry Build(ExportEntity entity, int maxCoord, PlaneIndex? planes = null)
     {
-        List<WorldBrush> world = [.. entity.Solids.Select(solid => BuildWorld(entity, solid, maxCoord))];
+        List<WorldBrush> world = [.. entity.Solids.Select(solid => BuildWorld(entity, solid, maxCoord, planes))];
 
         List<WorldBrush> solids = [.. world.Where(b => !b.Solid.IsOriginBrush)];
         if (solids.Count == 0)
@@ -40,7 +44,7 @@ public static class BrushBuilder
 
         (Vec3d origin, OriginSource source) = FindOrigin(entity, world, solids);
 
-        List<ConvexBrush> brushes = [.. solids.Select(b => ToLocal(entity, b, origin))];
+        List<ConvexBrush> brushes = [.. solids.Select(b => ToLocal(entity, b, origin, planes))];
         return new BrushEntityGeometry
         {
             Entity = entity,
@@ -70,7 +74,7 @@ public static class BrushBuilder
 
     private sealed record WorldBrush(ExportSolid Solid, PlaneD[] Planes, Winding[] Windings, Vec3d Mins, Vec3d Maxs);
 
-    private static WorldBrush BuildWorld(ExportEntity entity, ExportSolid solid, int maxCoord)
+    private static WorldBrush BuildWorld(ExportEntity entity, ExportSolid solid, int maxCoord, PlaneIndex? stored)
     {
         string where = $"{entity.Describe()}, {solid.Describe()}";
 
@@ -84,9 +88,10 @@ public static class BrushBuilder
         for (int i = 0; i < planes.Length; i++)
         {
             ExportSide side = solid.Sides[i];
-            planes[i] =
+            PlaneD plane =
                 PlaneSnap.FromSidePoints(side.Points[0], side.Points[1], side.Points[2])
                 ?? throw new BrushBuildException(where, $"{Describe(side)} has its three plane points on one line");
+            planes[i] = stored?.Resolve(plane) ?? plane;
 
             for (int j = 0; j < i; j++)
             {
@@ -192,13 +197,21 @@ public static class BrushBuilder
         return ((mins + maxs) / 2, OriginSource.BoundsCentre);
     }
 
-    private static ConvexBrush ToLocal(ExportEntity entity, WorldBrush brush, Vec3d origin)
+    private static ConvexBrush ToLocal(ExportEntity entity, WorldBrush brush, Vec3d origin, PlaneIndex? stored)
     {
         string where = $"{entity.Describe()}, {brush.Solid.Describe()}";
 
-        // vbsp adds bevels in world space, then moves every side, bevels included, to local space
-        List<BrushBevels.Side> bevelled = BrushBevels.Add(brush.Planes, brush.Windings, brush.Mins, brush.Maxs);
-        PlaneD[] planes = [.. bevelled.Select(side => PlaneSnap.ToLocal(side.Plane, origin))];
+        // vbsp adds bevels in world space, then moves every side, bevels included, to local space. With a plane
+        // numbering, the polygons are built on the local planes as stored, like vbsp builds them.
+        List<BrushBevels.Side> bevelled = BrushBevels.Add(brush.Planes, brush.Windings, brush.Mins, brush.Maxs, stored);
+        PlaneD[] planes =
+        [
+            .. bevelled.Select(side =>
+            {
+                PlaneD local = PlaneSnap.ToLocal(side.Plane, origin);
+                return stored is null ? local : stored[stored.Find(local)];
+            }),
+        ];
         int?[] sources = [.. bevelled.Select(side => side.Source)];
 
         // Only the brush's own sides shape it; bevel polygons are only used for the thin flag
