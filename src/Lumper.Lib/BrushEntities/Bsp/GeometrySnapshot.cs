@@ -45,6 +45,12 @@ public sealed class GeometrySnapshot
     public LumpArray<Vector3>? VertNormals { get; private init; }
     public LumpArray<uint>? VertNormalIndices { get; private init; }
     public LumpArray<DFaceBrushList>? FaceBrushList { get; private init; }
+
+    /// <summary>
+    /// Brush lists of faces made from several brushes. Loaded, possibly empty, whenever FACEBRUSHLIST is, since
+    /// appending such a face adds to it.
+    /// </summary>
+    public LumpArray<uint>? FaceBrushes { get; private init; }
     public LumpArray<uint>? FaceIds { get; private init; }
     public LumpArray<short>? FaceMacroTextureInfo { get; private init; }
     public LumpArray<DLeafAmbientIndex>? LeafAmbientIndex { get; private init; }
@@ -80,6 +86,9 @@ public sealed class GeometrySnapshot
             VertNormals = loader.Optional(BspLumpType.Vertnormals, codecs.VertNormals),
             VertNormalIndices = loader.Optional(BspLumpType.Vertnormalindices, codecs.VertNormalIndices),
             FaceBrushList = loader.Optional(BrushEntityLumps.FaceBrushList, codecs.FaceBrushList),
+            FaceBrushes = format.Has(BrushEntityLumps.FaceBrushList)
+                ? loader.Required(BrushEntityLumps.FaceBrushes, codecs.FaceBrushes)
+                : null,
             FaceIds = format.FaceIdSize > 0 ? loader.Optional(BspLumpType.Faceids, codecs.FaceIds) : null,
             FaceMacroTextureInfo = loader.Optional(BspLumpType.FaceMacroTextureInfo, codecs.FaceMacroTextureInfo),
             LeafAmbientIndex = loader.Optional(BspLumpType.LeafAmbientIndex, codecs.LeafAmbientIndex),

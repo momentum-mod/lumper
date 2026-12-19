@@ -269,7 +269,7 @@ public sealed partial class TextureTable
     }
 
     // The texture and lightmap vectors as vbsp computes them, in floats, so equal mappings compare equal
-    private static TexInfo Mapping(ExportSide side, PlaneD worldPlane, Vec3d origin)
+    internal static TexInfo Mapping(ExportSide side, PlaneD worldPlane, Vec3d origin)
     {
         (TextureAxis u, TextureAxis v) = side is { UAxis: { } ua, VAxis: { } va } ? (ua, va) : WorldAligned(worldPlane);
         TextureAxis[] axes = [u, v];

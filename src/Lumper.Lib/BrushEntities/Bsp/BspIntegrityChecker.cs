@@ -227,8 +227,8 @@ public static class BspIntegrityChecker
             }
         }
 
-        // With one brush, start is the brush index itself, or all bits set for none. More brushes need
-        // LUMP_FACEBRUSHES, which isn't checked.
+        // With one brush, start is the brush index itself, or all bits set for none. More brushes are a range of
+        // LUMP_FACEBRUSHES.
         if (s.FaceBrushList is not null)
         {
             uint none = s.Format.FaceBrushListVersion == 0 ? ushort.MaxValue : uint.MaxValue;
@@ -236,9 +236,29 @@ public static class BspIntegrityChecker
             {
                 DFaceBrushList entry = s.FaceBrushList[i];
                 if (entry.Count == 1 && entry.Start != none && entry.Start >= s.Brushes.Count)
+                {
                     errors.Add(
                         $"{s.FaceBrushList.Name}[{i}]: brush {entry.Start} points past the end of {s.Brushes.Name}"
                     );
+                }
+                else if (entry.Count > 1 && s.FaceBrushes is { } faceBrushes)
+                {
+                    if ((long)entry.Start + entry.Count > faceBrushes.Count)
+                    {
+                        errors.Add(
+                            $"{s.FaceBrushList.Name}[{i}]: brushes {entry.Start}+{entry.Count} run past the end of "
+                                + faceBrushes.Name
+                        );
+                    }
+                    else
+                    {
+                        for (uint k = entry.Start; k < entry.Start + entry.Count; k++)
+                        {
+                            if (faceBrushes[(int)k] >= s.Brushes.Count)
+                                errors.Add($"{faceBrushes.Name}[{k}] points past the end of {s.Brushes.Name}");
+                        }
+                    }
+                }
             }
         }
     }
