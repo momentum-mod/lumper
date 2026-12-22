@@ -256,7 +256,7 @@ public class SubmodelTreeFacesTests
                 {
                     faceCount++;
                     List<Vec3d> polygon = VbspTrees.Polygon(snapshot, vbsp[f]);
-                    List<Vec3d> withoutTJunctions = WithoutStraightCorners(polygon);
+                    List<Vec3d> withoutTJunctions = VbspTrees.WithoutStraightCorners(polygon);
                     if (withoutTJunctions.Count != polygon.Count)
                         tJunctionFaces++;
 
@@ -266,7 +266,7 @@ public class SubmodelTreeFacesTests
                     if (ours[f].TexInfo != vbsp[f].TexInfo)
                         problems.Add($"{where}: texinfo {ours[f].TexInfo}, vbsp's is {vbsp[f].TexInfo}");
 
-                    double error = PolygonError([.. ours[f].Winding.Points], withoutTJunctions);
+                    double error = VbspTrees.PolygonError([.. ours[f].Winding.Points], withoutTJunctions);
                     if (error > Tolerance)
                         problems.Add(
                             $"{where}: polygon {ours[f].Winding} differs from vbsp's {string.Join(" ", polygon)}"
@@ -282,40 +282,6 @@ public class SubmodelTreeFacesTests
                 + $"{tJunctionFaces} of vbsp's have T-junction vertices"
         );
         Assert.That(problems, Is.Empty);
-    }
-
-    // Largest distance between matching points, over the best starting point; infinite if the counts differ
-    private static double PolygonError(List<Vec3d> ours, List<Vec3d> vbsp)
-    {
-        if (ours.Count != vbsp.Count)
-            return double.PositiveInfinity;
-
-        double best = double.PositiveInfinity;
-        for (int offset = 0; offset < vbsp.Count; offset++)
-        {
-            double error = 0;
-            for (int i = 0; i < ours.Count; i++)
-                error = Math.Max(error, (ours[i] - vbsp[(i + offset) % vbsp.Count]).Length());
-            best = Math.Min(best, error);
-        }
-
-        return best;
-    }
-
-    private static List<Vec3d> WithoutStraightCorners(List<Vec3d> polygon)
-    {
-        List<Vec3d> points = [.. polygon];
-        for (int i = 0; i < points.Count && points.Count > 3; )
-        {
-            Vec3d before = (points[i] - points[(i + points.Count - 1) % points.Count]).Normalize();
-            Vec3d after = (points[(i + 1) % points.Count] - points[i]).Normalize();
-            if (Vec3d.Cross(before, after).Length() < 1e-3 && Vec3d.Dot(before, after) > 0)
-                points.RemoveAt(i);
-            else
-                i++;
-        }
-
-        return points;
     }
 
     private static (ConvexBrush First, SubmodelTree Tree) Build(params ExportSolid[] solids)

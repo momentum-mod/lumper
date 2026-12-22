@@ -133,6 +133,44 @@ public static class VbspTrees
         ];
     }
 
+    /// <summary>
+    /// Largest distance between two polygons' matching points, over the best starting point. Infinite if they have
+    /// different numbers of points.
+    /// </summary>
+    public static double PolygonError(List<Vec3d> ours, List<Vec3d> vbsp)
+    {
+        if (ours.Count != vbsp.Count)
+            return double.PositiveInfinity;
+
+        double best = double.PositiveInfinity;
+        for (int offset = 0; offset < vbsp.Count; offset++)
+        {
+            double error = 0;
+            for (int i = 0; i < ours.Count; i++)
+                error = Math.Max(error, (ours[i] - vbsp[(i + offset) % vbsp.Count]).Length());
+            best = Math.Min(best, error);
+        }
+
+        return best;
+    }
+
+    /// <summary>A polygon without the points in the middle of a straight edge.</summary>
+    public static List<Vec3d> WithoutStraightCorners(List<Vec3d> polygon)
+    {
+        List<Vec3d> points = [.. polygon];
+        for (int i = 0; i < points.Count && points.Count > 3; )
+        {
+            Vec3d before = (points[i] - points[(i + points.Count - 1) % points.Count]).Normalize();
+            Vec3d after = (points[(i + 1) % points.Count] - points[i]).Normalize();
+            if (Vec3d.Cross(before, after).Length() < 1e-3 && Vec3d.Dot(before, after) > 0)
+                points.RemoveAt(i);
+            else
+                i++;
+        }
+
+        return points;
+    }
+
     /// <summary>A model's nodes, depth first, front child first, as vbsp writes them.</summary>
     public static List<DNode> Nodes(GeometrySnapshot s, int model)
     {
