@@ -92,8 +92,8 @@ public class BspFormatTests
         {
             Assert.That(limits.Planes, Is.EqualTo(65536));
             Assert.That(limits.Vertexes, Is.EqualTo(65536));
-            Assert.That(limits.Faces, Is.EqualTo(65536));
-            Assert.That(limits.LeafBrushes, Is.EqualTo(65536));
+            Assert.That(limits.Faces, Is.EqualTo(65535));
+            Assert.That(limits.LeafBrushes, Is.EqualTo(65535));
             Assert.That(limits.Brushes, Is.EqualTo(65536));
             Assert.That(limits.Texinfo, Is.EqualTo(32768));
             Assert.That(limits.VertNormals, Is.EqualTo(65536));

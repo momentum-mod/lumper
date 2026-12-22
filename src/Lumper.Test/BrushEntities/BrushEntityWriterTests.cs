@@ -7,7 +7,6 @@ using Lumper.Lib.BrushEntities.Geometry;
 using Lumper.Lib.Bsp;
 using Lumper.Lib.Bsp.Enum;
 using Lumper.Lib.Bsp.IO;
-using Lumper.Lib.Bsp.Lumps;
 using Lumper.Lib.Bsp.Lumps.BspLumps;
 using Lumper.Lib.Bsp.Struct;
 using static Lumper.Test.BrushEntities.TestSolids;
@@ -309,44 +308,5 @@ public class BrushEntityWriterTests
     private static string? Value(Entity entity, string key)
     {
         return entity.Properties.FirstOrDefault(p => p.Key == key)?.ValueString;
-    }
-
-    /// <summary>The map's lump objects and contents, to compare after a write that must not change it.</summary>
-    private sealed record MapState(
-        Dictionary<BspLumpType, Lump<BspLumpType>> Lumps,
-        int Entities,
-        int TexInfos,
-        int TexData,
-        byte[] Planes,
-        byte[] Faces
-    )
-    {
-        public static MapState Of(BspFile bsp)
-        {
-            var s = GeometrySnapshot.Load(bsp);
-            return new MapState(
-                new Dictionary<BspLumpType, Lump<BspLumpType>>(bsp.Lumps),
-                bsp.GetLump<EntityLump>()!.Data.Count,
-                bsp.GetLump<TexInfoLump>()!.Data.Count,
-                bsp.GetLump<TexDataLump>()!.Data.Count,
-                s.Planes.ToArray(),
-                s.Faces.ToArray()
-            );
-        }
-
-        public void AssertUnchanged(BspFile bsp)
-        {
-            MapState now = Of(bsp);
-            using (Assert.EnterMultipleScope())
-            {
-                foreach ((BspLumpType type, Lump<BspLumpType> lump) in Lumps)
-                    Assert.That(now.Lumps[type], Is.SameAs(lump), $"lump {type}");
-                Assert.That(now.Entities, Is.EqualTo(Entities));
-                Assert.That(now.TexInfos, Is.EqualTo(TexInfos));
-                Assert.That(now.TexData, Is.EqualTo(TexData));
-                Assert.That(now.Planes, Is.EqualTo(Planes));
-                Assert.That(now.Faces, Is.EqualTo(Faces));
-            }
-        }
     }
 }

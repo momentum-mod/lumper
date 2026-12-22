@@ -63,12 +63,18 @@ public static class TestAssets
         return BspFile.FromPath(fullPath, null) ?? throw new AssertionException($"Failed to load {fullPath}");
     }
 
+    /// <summary>Environment variable with the path of a real, fully compressed map to test as well.</summary>
+    public const string ExternalMapVariable = "LUMPER_TEST_EXTERNAL_MAP";
+
     /// <summary>
-    /// Path of a map that isn't committed to devassets (e.g. a real map used for extra coverage).
-    /// Marks the test as ignored if the file doesn't exist.
+    /// Path of a map that isn't committed to devassets, from <see cref="ExternalMapVariable"/>. Marks the test as
+    /// ignored if it isn't set or the file doesn't exist.
     /// </summary>
-    public static string ExternalMap(string path)
+    public static string ExternalMap()
     {
+        string? path = Environment.GetEnvironmentVariable(ExternalMapVariable);
+        if (string.IsNullOrEmpty(path))
+            Assert.Ignore($"Set {ExternalMapVariable} to a map's path to test it");
         if (!File.Exists(path))
             Assert.Ignore($"External map {path} not found");
 

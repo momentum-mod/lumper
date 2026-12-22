@@ -65,8 +65,12 @@ public sealed record BspLimits
         {
             Planes = Cap(Engine.Planes, narrowFaces || narrowBrushSides, U16Count),
             Vertexes = Cap(Engine.Vertexes, format.EdgeVersion == 0, U16Count), // u16 v[2]
-            Faces = Cap(Engine.Faces, format.NodeVersion == 0, U16Count), // u16 firstface, numfaces
-            LeafBrushes = Cap(Engine.LeafBrushes, format.LeafVersion < 2, U16Count), // u16 firstleafbrush
+
+            // u16 firstface and firstleafbrush. One less than fits, since a node without faces or a leaf without
+            // brushes at the end of the map has the lump's count there.
+            Faces = Cap(Engine.Faces, format.NodeVersion == 0, U16Count - 1),
+            LeafBrushes = Cap(Engine.LeafBrushes, format.LeafVersion < 2, U16Count - 1),
+
             Brushes = Cap(
                 Engine.Brushes,
                 format.LeafBrushVersion == 0 // u16 brush index

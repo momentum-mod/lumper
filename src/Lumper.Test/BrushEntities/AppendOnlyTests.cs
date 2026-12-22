@@ -15,9 +15,6 @@ using Lumper.Lib.Bsp.Struct;
 [TestFixture]
 public class AppendOnlyTests
 {
-    /// <summary>Environment variable with the path of a real, fully compressed map to test as well.</summary>
-    public const string ExternalMapVariable = "LUMPER_TEST_EXTERNAL_MAP";
-
     private const int HeaderLumps = 64;
 
     // Lumps rewritten by every save, so compared through Lumper's model instead of as bytes
@@ -61,14 +58,14 @@ public class AppendOnlyTests
             yield return new TestCaseData(path).SetArgDisplayNames(path);
 
         yield return new TestCaseData("external")
-            .SetArgDisplayNames($"${ExternalMapVariable}")
+            .SetArgDisplayNames($"${TestAssets.ExternalMapVariable}")
             .SetCategory("ExternalMap");
     }
 
     [TestCaseSource(nameof(Maps))]
     public void AddingOnlyAppends(string map)
     {
-        string path = map == "external" ? External() : TestAssets.Path(map);
+        string path = map == "external" ? TestAssets.ExternalMap() : TestAssets.Path(map);
         byte[] original = File.ReadAllBytes(path);
 
         byte[] baseline = Save(Load(original), out _);
@@ -102,15 +99,6 @@ public class AppendOnlyTests
             // T8
             Assert.That(problems, Is.Empty);
         }
-    }
-
-    private static string External()
-    {
-        string? path = Environment.GetEnvironmentVariable(ExternalMapVariable);
-        if (string.IsNullOrEmpty(path))
-            Assert.Ignore($"Set {ExternalMapVariable} to a map's path to test it");
-
-        return TestAssets.ExternalMap(path);
     }
 
     private static BspFile Load(byte[] bytes)
