@@ -1,15 +1,10 @@
 namespace Lumper.Test.BrushEntities;
 
-using System.Globalization;
 using System.Numerics;
 using System.Text.RegularExpressions;
 using Lumper.Lib.BrushEntities.Bsp;
 using Lumper.Lib.BrushEntities.Export;
-using Lumper.Lib.BrushEntities.Geometry;
-using Lumper.Lib.Bsp;
 using Lumper.Lib.Bsp.Enum;
-using Lumper.Lib.Bsp.IO;
-using Lumper.Lib.Bsp.Lumps.BspLumps;
 using Lumper.Lib.Bsp.Struct;
 
 /// <summary>
@@ -27,8 +22,6 @@ public partial class VbspGoldenTests
     private const float DistTolerance = 0.01f;
     private const float NormalTolerance = 0.00001f;
 
-    private static readonly Dictionary<string, MapPair> Pairs = [];
-
     private static IEnumerable<TriggerMakerMap> Maps()
     {
         return TestAssets.TriggerMakerMaps;
@@ -37,13 +30,7 @@ public partial class VbspGoldenTests
     [OneTimeTearDown]
     public void DisposeMaps()
     {
-        foreach (MapPair pair in Pairs.Values)
-        {
-            pair.Ours.Bsp.Dispose();
-            pair.Vbsp.Bsp.Dispose();
-        }
-
-        Pairs.Clear();
+        GoldenMaps.Dispose();
     }
 
     /// <summary>
@@ -54,7 +41,7 @@ public partial class VbspGoldenTests
     public void EntitiesMatch(TriggerMakerMap map)
     {
         List<string> problems = [];
-        foreach (Trigger t in Pair(map).Triggers)
+        foreach (GoldenTrigger t in GoldenMaps.For(map).Triggers)
         {
             List<string> ours = KeyValues(t.OurEntity);
             List<string> vbsp = KeyValues(t.VbspEntity);
@@ -70,9 +57,9 @@ public partial class VbspGoldenTests
     [TestCaseSource(nameof(Maps))]
     public void ModelsMatch(TriggerMakerMap map)
     {
-        MapPair pair = Pair(map);
+        GoldenPair pair = GoldenMaps.For(map);
         List<string> problems = [];
-        foreach (Trigger t in pair.Triggers)
+        foreach (GoldenTrigger t in pair.Triggers)
         {
             DModel ours = pair.Ours.Snapshot.Models[t.OurModel];
             DModel vbsp = pair.Vbsp.Snapshot.Models[t.VbspModel];
@@ -92,11 +79,11 @@ public partial class VbspGoldenTests
     [TestCaseSource(nameof(Maps))]
     public void BrushesMatch(TriggerMakerMap map)
     {
-        MapPair pair = Pair(map);
+        GoldenPair pair = GoldenMaps.For(map);
         List<string> problems = [];
         int sideCount = 0;
         int extra = 0;
-        foreach (Trigger t in pair.Triggers)
+        foreach (GoldenTrigger t in pair.Triggers)
         {
             List<uint> ourBrushes = VbspTrees.Brushes(pair.Ours.Snapshot, t.OurModel);
             List<uint> vbspBrushes = VbspTrees.Brushes(pair.Vbsp.Snapshot, t.VbspModel);
@@ -147,10 +134,10 @@ public partial class VbspGoldenTests
     [TestCaseSource(nameof(Maps))]
     public void NodesMatch(TriggerMakerMap map)
     {
-        MapPair pair = Pair(map);
+        GoldenPair pair = GoldenMaps.For(map);
         List<string> problems = [];
         int count = 0;
-        foreach (Trigger t in pair.Triggers)
+        foreach (GoldenTrigger t in pair.Triggers)
         {
             WalkTrees(
                 pair,
@@ -184,10 +171,10 @@ public partial class VbspGoldenTests
     [TestCaseSource(nameof(Maps))]
     public void LeavesMatch(TriggerMakerMap map)
     {
-        MapPair pair = Pair(map);
+        GoldenPair pair = GoldenMaps.For(map);
         List<string> problems = [];
         int count = 0;
-        foreach (Trigger t in pair.Triggers)
+        foreach (GoldenTrigger t in pair.Triggers)
         {
             List<uint> ourBrushes = VbspTrees.Brushes(pair.Ours.Snapshot, t.OurModel);
             List<uint> vbspBrushes = VbspTrees.Brushes(pair.Vbsp.Snapshot, t.VbspModel);
@@ -227,7 +214,7 @@ public partial class VbspGoldenTests
     [TestCaseSource(nameof(Maps))]
     public void FacesMatch(TriggerMakerMap map)
     {
-        MapPair pair = Pair(map);
+        GoldenPair pair = GoldenMaps.For(map);
         List<string> problems = [];
         int count = 0;
         double worst = 0;
@@ -241,7 +228,7 @@ public partial class VbspGoldenTests
                 continue;
             }
 
-            foreach (Trigger t in pair.Triggers)
+            foreach (GoldenTrigger t in pair.Triggers)
             {
                 WalkTrees(
                     pair,
@@ -276,7 +263,7 @@ public partial class VbspGoldenTests
         Assert.That(problems, Is.Empty);
     }
 
-    private static void CompareFace(List<string> problems, string where, MapPair pair, DFace ours, DFace vbsp)
+    private static void CompareFace(List<string> problems, string where, GoldenPair pair, DFace ours, DFace vbsp)
     {
         DPlane ourPlane = pair.Ours.Snapshot.Planes[(int)ours.PlaneNum];
         DPlane vbspPlane = pair.Vbsp.Snapshot.Planes[(int)vbsp.PlaneNum];
@@ -300,7 +287,13 @@ public partial class VbspGoldenTests
     /// Texture and lightmap vectors bit for bit, flags and material. Ours are always unlit (<c>SURF_NOLIGHT</c>, no
     /// <c>SURF_BUMPLIGHT</c>), and vbsp's materials may be copies patched to use a cubemap.
     /// </summary>
-    private static void CompareTexInfo(List<string> problems, string where, MapPair pair, int ourIndex, int vbspIndex)
+    private static void CompareTexInfo(
+        List<string> problems,
+        string where,
+        GoldenPair pair,
+        int ourIndex,
+        int vbspIndex
+    )
     {
         TexInfo ours = pair.Ours.TexInfos[ourIndex];
         TexInfo vbsp = pair.Vbsp.TexInfos[vbspIndex];
@@ -322,8 +315,8 @@ public partial class VbspGoldenTests
     private static void CompareTreeBounds(
         List<string> problems,
         string where,
-        MapPair pair,
-        Trigger trigger,
+        GoldenPair pair,
+        GoldenTrigger trigger,
         Vector3 ourMins,
         Vector3 ourMaxs,
         Vector3 vbspMins,
@@ -340,8 +333,8 @@ public partial class VbspGoldenTests
 
     /// <summary>Visit both trees' nodes and leaves together, front first, reporting where their shapes differ.</summary>
     private static void WalkTrees(
-        MapPair pair,
-        Trigger trigger,
+        GoldenPair pair,
+        GoldenTrigger trigger,
         List<string> problems,
         Action<string, DNode, DNode> visitNode,
         Action<string, DLeaf, DLeaf> visitLeaf
@@ -442,82 +435,6 @@ public partial class VbspGoldenTests
             problems.Add($"{what}: {ours}, vbsp's is {vbsp}");
     }
 
-    private static MapPair Pair(TriggerMakerMap map)
-    {
-        if (Pairs.TryGetValue(map.Game, out MapPair? pair))
-            return pair;
-
-        List<ExportEntity> entities = TriggerConfigs.For(map).Entities;
-        using var stream = new MemoryStream();
-        using (BspFile bsp = TestAssets.LoadMap(map.Without))
-        {
-            _ = BrushEntityWriter.Write(bsp, entities);
-            Assert.That(
-                bsp.SaveToStream(new IoHandler(new CancellationTokenSource()), stream, DesiredCompression.Unchanged),
-                Is.True
-            );
-        }
-
-        var ours = new Map(
-            BspFile.FromStream(new MemoryStream(stream.ToArray()), null)
-                ?? throw new AssertionException("The result didn't load")
-        );
-        var vbsp = new Map(TestAssets.LoadMap(map.With));
-
-        List<Trigger> triggers = [];
-        foreach (ExportEntity entity in entities)
-        {
-            string name = entity.Get("targetname")!;
-            Entity ourEntity = ours.Entity(name);
-            Entity vbspEntity = vbsp.Entity(name);
-            bool axial = BrushBuilder
-                .Build(entity, ours.Snapshot.Format.MaxCoord)
-                .Brushes.SelectMany(b => b.Sides)
-                .Where(s => s.Side is not null)
-                .All(s => PlaneIndex.IsAxial(s.Plane));
-            triggers.Add(new Trigger(name, ourEntity, vbspEntity, Model(ourEntity), Model(vbspEntity), axial));
-        }
-
-        pair = new MapPair(ours, vbsp, triggers);
-        Pairs.Add(map.Game, pair);
-        return pair;
-    }
-
-    private static int Model(Entity entity)
-    {
-        return int.Parse(
-            entity.Properties.Single(p => p.Key == "model").ValueString.TrimStart('*'),
-            CultureInfo.InvariantCulture
-        );
-    }
-
     [GeneratedRegex(@"^maps/[^/]+/(.+?)(_-?\d+){3}$", RegexOptions.IgnoreCase)]
     private static partial Regex CubemapPatchedMaterial();
-
-    private sealed record MapPair(Map Ours, Map Vbsp, List<Trigger> Triggers);
-
-    /// <summary>A test trigger in both maps. <c>Axial</c> if every side of its brushes is.</summary>
-    private sealed record Trigger(
-        string Name,
-        Entity OurEntity,
-        Entity VbspEntity,
-        int OurModel,
-        int VbspModel,
-        bool Axial
-    );
-
-    private sealed class Map(BspFile bsp)
-    {
-        public BspFile Bsp { get; } = bsp;
-
-        public GeometrySnapshot Snapshot { get; } = GeometrySnapshot.Load(bsp);
-
-        public List<TexInfo> TexInfos { get; } = bsp.GetLump<TexInfoLump>()!.Data;
-
-        public Entity Entity(string targetname)
-        {
-            return Bsp.GetLump<EntityLump>()!
-                .Data.Single(e => e.Properties.Any(p => p.Key == "targetname" && p.ValueString == targetname));
-        }
-    }
 }
