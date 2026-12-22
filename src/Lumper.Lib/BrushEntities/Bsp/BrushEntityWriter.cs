@@ -362,7 +362,7 @@ public static class BrushEntityWriter
                         new DBrushSide(
                             (uint)Planes.Find(side.Plane),
                             texInfo,
-                            -1,
+                            0,
                             side.IsBevel ? (byte)1 : (byte)0,
                             side.Thin ? (byte)1 : (byte)0
                         )

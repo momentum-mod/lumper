@@ -45,6 +45,12 @@ public class BrushEntityWriterTests
             Assert.That(model.HeadNode, Is.EqualTo(before.Nodes.Count));
             Assert.That((model.FirstFace, model.NumFaces), Is.EqualTo((before.Faces.Count, 6)));
 
+            // vbsp writes 0, not -1 as on faces
+            Assert.That(
+                Enumerable.Range(before.BrushSides.Count, 6).Select(i => after.BrushSides[i].DispInfo),
+                Has.All.Zero
+            );
+
             // Local to the bounds centre, which becomes the origin
             Assert.That(model.Mins, Is.EqualTo(new System.Numerics.Vector3(-32, -32, -32)));
             Assert.That(model.Maxs, Is.EqualTo(new System.Numerics.Vector3(32, 32, 32)));
