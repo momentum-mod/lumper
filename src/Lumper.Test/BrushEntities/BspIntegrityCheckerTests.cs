@@ -87,6 +87,27 @@ public class BspIntegrityCheckerTests
         );
     }
 
+    [TestCase(312, true)]
+    [TestCase(313, false)]
+    public void NodeFaceOnWrongPlaneIsOnlyAnErrorOnNewFaces(int firstNewFace, bool isError)
+    {
+        using BspFile bsp = TestAssets.LoadMap(TestAssets.TriggerMakerMaps[0].With);
+        Edit(bsp, BspLumpType.Faces, c => c.Faces, 312, f => f with { PlaneNum = 0, Side = 0 });
+
+        string error = $"LUMP_FACES[312] is on LUMP_NODES[{HeadNode}] but not on its plane";
+        Assert.That(BspIntegrityChecker.Check(bsp, firstNewFace), isError ? Has.Member(error) : Is.Empty);
+    }
+
+    [Test]
+    public void NodeFaceNotMarkedOnNode()
+    {
+        AssertError(
+            0,
+            bsp => Edit(bsp, BspLumpType.Faces, c => c.Faces, 312, f => f with { OnNode = 0 }),
+            $"LUMP_FACES[312] is on LUMP_NODES[{HeadNode}] but isn't marked as on a node"
+        );
+    }
+
     [Test]
     public void FaceSideMismatch()
     {

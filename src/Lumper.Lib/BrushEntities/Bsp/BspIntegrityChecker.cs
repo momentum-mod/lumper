@@ -10,7 +10,8 @@ using Lumper.Lib.Bsp.Lumps.BspLumps;
 /// Checks the invariants the engine relies on in the brush model lumps: indices in range, lumps that run
 /// parallel to faces and leaves matching in length, plane pairs, and every model's tree and face ranges.
 ///
-/// Holds for vbsp-compiled maps, so it's run both on maps after adding brush entities and on untouched maps.
+/// Holds for most vbsp-compiled maps, apart from one rule: vbsp often gives a face a different plane from its
+/// node's. Callers adding to a map can limit that rule to the faces they added.
 /// </summary>
 public static class BspIntegrityChecker
 {
@@ -18,9 +19,11 @@ public static class BspIntegrityChecker
     public const int MaxErrors = 100;
 
     /// <summary>Check a loaded BSP.</summary>
+    /// <param name="bsp">The map</param>
+    /// <param name="firstNewFace">Faces from this one on must have exactly their node's plane</param>
     /// <returns>Problems found, empty if none</returns>
     /// <exception cref="UnsupportedBspFormatException">The BSP or one of its lump versions isn't supported</exception>
-    public static IReadOnlyList<string> Check(BspFile bsp)
+    public static IReadOnlyList<string> Check(BspFile bsp, int firstNewFace = 0)
     {
         GeometrySnapshot snapshot;
         try
@@ -32,14 +35,15 @@ public static class BspIntegrityChecker
             return ex.Errors;
         }
 
-        return Check(snapshot, bsp.GetLump<TexInfoLump>()?.Data.Count ?? 0);
+        return Check(snapshot, bsp.GetLump<TexInfoLump>()?.Data.Count ?? 0, firstNewFace);
     }
 
     /// <summary>Check a snapshot, e.g. after appending brush entities to it.</summary>
     /// <param name="snapshot">Lumps to check</param>
     /// <param name="texInfoCount">Number of texinfos in the map, including any about to be added</param>
+    /// <param name="firstNewFace">Faces from this one on must have exactly their node's plane</param>
     /// <returns>Problems found, empty if none</returns>
-    public static IReadOnlyList<string> Check(GeometrySnapshot snapshot, int texInfoCount)
+    public static IReadOnlyList<string> Check(GeometrySnapshot snapshot, int texInfoCount, int firstNewFace = 0)
     {
         var errors = new Errors();
 
@@ -60,7 +64,7 @@ public static class BspIntegrityChecker
         CheckFaceParallels(snapshot, errors);
         CheckBrushes(snapshot, texInfoCount, errors);
         CheckLeafs(snapshot, errors);
-        CheckTrees(snapshot, errors);
+        CheckTrees(snapshot, firstNewFace, errors);
 
         return errors.Result();
     }
@@ -309,9 +313,12 @@ public static class BspIntegrityChecker
         }
     }
 
-    // Each model's nodes form a tree of their own. Node faces lie on the node's plane and inside the model's face
-    // range; for submodels they cover it exactly (the world also has faces that aren't on any node).
-    private static void CheckTrees(GeometrySnapshot s, Errors errors)
+    // Each model's nodes form a tree of their own. Node faces lie inside the model's face range; for submodels they
+    // cover it exactly (the world also has faces that aren't on any node).
+    //
+    // New faces must have their node's plane. Existing ones may not: when no brush side has the node's exact plane,
+    // vbsp takes the closest side (FindPortalSide), and the face gets that side's plane.
+    private static void CheckTrees(GeometrySnapshot s, int firstNewFace, Errors errors)
     {
         LumpArray<DNode> nodes = s.Nodes;
         bool[] visited = new bool[nodes.Count];
@@ -366,8 +373,10 @@ public static class BspIntegrityChecker
                         onNode[f] = true;
 
                         DFace face = s.Faces[(int)f];
-                        if ((face.PlaneNum & ~1u) != node.PlaneNum || face.OnNode != 1)
+                        if (f >= firstNewFace && (face.PlaneNum & ~1u) != node.PlaneNum)
                             errors.Add($"{s.Faces.Name}[{f}] is on {nodeName} but not on its plane");
+                        if (face.OnNode != 1)
+                            errors.Add($"{s.Faces.Name}[{f}] is on {nodeName} but isn't marked as on a node");
                     }
                 }
 

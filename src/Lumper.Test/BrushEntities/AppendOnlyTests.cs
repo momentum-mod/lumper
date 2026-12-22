@@ -90,7 +90,8 @@ public class AppendOnlyTests
         using (Assert.EnterMultipleScope())
         {
             // T7: the saved result loads and passes the checker
-            Assert.That(BspIntegrityChecker.Check(resultBsp), Is.Empty);
+            int firstNewFace = GeometrySnapshot.Load(baselineBsp).Faces.Count;
+            Assert.That(BspIntegrityChecker.Check(resultBsp, firstNewFace), Is.Empty);
             Assert.That(
                 GeometrySnapshot.Load(resultBsp).Models.Count,
                 Is.EqualTo(GeometrySnapshot.Load(baselineBsp).Models.Count + written.Entities.Count)

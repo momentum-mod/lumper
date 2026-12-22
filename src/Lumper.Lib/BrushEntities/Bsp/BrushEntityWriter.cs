@@ -209,6 +209,7 @@ public static class BrushEntityWriter
         private readonly Dictionary<(int, int, int), List<int>> _vertexCells = [];
         private readonly Dictionary<(uint, uint), (int Edge, int Contents)> _openEdges = [];
         private readonly Dictionary<Vector3, int> _normals = [];
+        private readonly int _firstNewFace;
         private int _nextBrush;
 
         public Stage(BspFile bsp, GeometrySnapshot snapshot)
@@ -218,6 +219,7 @@ public static class BrushEntityWriter
             _limits = snapshot.Format.Limits;
             Planes = new PlaneTable(snapshot);
             Textures = new TextureTable(bsp, _limits);
+            _firstNewFace = snapshot.Faces.Count;
             _nextBrush = snapshot.Brushes.Count;
 
             foreach ((BspLumpType type, int length) in Lumps())
@@ -402,7 +404,7 @@ public static class BrushEntityWriter
                 throw new BrushEntityWriteException(errors);
 
             int texInfoCount = Textures.FirstNewTexInfo + Textures.NewTexInfos.Count;
-            IReadOnlyList<string> problems = BspIntegrityChecker.Check(_s, texInfoCount);
+            IReadOnlyList<string> problems = BspIntegrityChecker.Check(_s, texInfoCount, _firstNewFace);
             if (problems.Count > 0)
                 throw new BrushEntityWriteException(problems);
         }

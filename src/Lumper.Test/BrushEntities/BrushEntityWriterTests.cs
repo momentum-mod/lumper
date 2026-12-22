@@ -61,6 +61,35 @@ public class BrushEntityWriterTests
         }
     }
 
+    // vbsp gives a face the plane of the closest brush side when no side has the node's exact plane, so most real
+    // maps have faces like this
+    [TestCaseSource(nameof(Maps))]
+    public void AddsToMapsWithAFaceOffItsNodesPlane(TriggerMakerMap map)
+    {
+        using BspFile bsp = TestAssets.LoadMap(map.Without);
+        var before = GeometrySnapshot.Load(bsp);
+        DNode node = Enumerable.Range(0, before.Nodes.Count).Select(i => before.Nodes[i]).First(n => n.NumFaces > 0);
+        uint plane = node.PlaneNum == 0 ? 2u : 0u;
+        foreach (BspLumpType type in (BspLumpType[])[BspLumpType.Faces, BspLumpType.FacesHdr])
+        {
+            if (type == BspLumpType.FacesHdr && before.FacesHdr is null)
+                continue;
+
+            RecordCodec<DFace> codec = before.Codecs.Faces;
+            Span<byte> record = bsp.MaterializeLump(type).Data.AsSpan((int)node.FirstFace * codec.Size, codec.Size);
+            codec.Write(record, codec.Read(record) with { PlaneNum = plane, Side = 0 });
+        }
+
+        BrushEntityWriteResult result = BrushEntityWriter.Write(bsp, [Entity(null, Box(-32, -32, 0, 32, 32, 64))]);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(result.Committed, Is.True);
+            Assert.That(BspIntegrityChecker.Check(bsp), Has.Count.EqualTo(1), "checking every face");
+            Assert.That(BspIntegrityChecker.Check(bsp, before.Faces.Count), Is.Empty);
+        }
+    }
+
     [TestCaseSource(nameof(Maps))]
     public void EveryTestTriggerPassesTheIntegrityCheck(TriggerMakerMap map)
     {

@@ -45,6 +45,7 @@ public class BrushEntityCompressionTests
     {
         using BspFile bsp = TestAssets.LoadMap(path ?? TestAssets.ExternalMap());
         var wasCompressed = bsp.Lumps.ToDictionary(l => l.Key, l => l.Value.IsCompressed);
+        int firstNewFace = GeometrySnapshot.Load(bsp).Faces.Count;
         _ = BrushEntityWriter.Write(bsp, TriggerConfigs.For(bsp.Version).Entities);
 
         var edited = bsp.Lumps.Values.OfType<RawLump<BspLumpType>>().ToDictionary(l => l.Type, l => l.Data);
@@ -62,7 +63,7 @@ public class BrushEntityCompressionTests
         );
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(BspIntegrityChecker.Check(reloaded), Is.Empty);
+            Assert.That(BspIntegrityChecker.Check(reloaded, firstNewFace), Is.Empty);
             Assert.That(reloaded.GetLump<EntityLump>()!.Data, Has.Count.EqualTo(entities));
             Assert.That(reloaded.GetLump<TexInfoLump>()!.Data, Has.Count.EqualTo(texInfos));
 
