@@ -2,6 +2,7 @@
 
 using System;
 using System.Net.WebSockets;
+using System.Reactive.Concurrency;
 using System.Reactive.Linq;
 using System.Text;
 using System.Threading;
@@ -184,6 +185,9 @@ public sealed class GameSyncService : ReactiveObject, IDisposable
             case MessageType.CTS_AddStripperConfig:
                 AddStripperConfig(message.Content);
                 break;
+            case MessageType.STC_AddBrushEntities:
+                AddBrushEntities(message.Content);
+                break;
             default:
                 _logger.Error($"Message type {message.Type} not handled by client, discarding.");
                 break;
@@ -212,6 +216,20 @@ public sealed class GameSyncService : ReactiveObject, IDisposable
         page.ActiveJobPage = job;
     }
 
+    private static void AddBrushEntities(string config)
+    {
+        // Messages arrive on a background thread
+        _ = RxApp.MainThreadScheduler.Schedule(() =>
+        {
+            PageService.Instance.ViewPage(Page.Jobs);
+
+            JobViewModel job = JobsViewModel.CreateJobViewModel(new AddBrushEntitiesTextJob { Config = config });
+            var page = (JobsViewModel)PageService.Instance.Pages[Page.Jobs].Get();
+            page.Jobs.Add(job);
+            page.SelectedJob = job;
+        });
+    }
+
     // Corresponds to LumperSyncMessageType in C++
     // CTS: Client (Us) -> Server (Game), STC: Server -> Client
     private enum MessageType
@@ -221,6 +239,7 @@ public sealed class GameSyncService : ReactiveObject, IDisposable
         STC_TargetedEntitiesList = 2,
         CTS_AddStripperConfig = 3,
         CTS_TeleportToLocation = 4,
+        STC_AddBrushEntities = 5,
     }
 
     private sealed record Message
