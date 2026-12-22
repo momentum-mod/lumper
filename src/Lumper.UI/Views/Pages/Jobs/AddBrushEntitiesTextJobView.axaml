@@ -1,0 +1,30 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:vm="using:Lumper.UI.ViewModels.Pages.Jobs"
+             xmlns:local="clr-namespace:Lumper.UI.Views.Pages.Jobs"
+             xmlns:avaloniaEdit="clr-namespace:AvaloniaEdit;assembly=AvaloniaEdit"
+             mc:Ignorable="d" d:DesignWidth="800" d:DesignHeight="450"
+             x:Class="Lumper.UI.Views.Pages.Jobs.AddBrushEntitiesTextJobView"
+             x:DataType="vm:AddBrushEntitiesTextJobViewModel">
+
+  <local:JobView>
+    <local:JobView.JobDescription>
+      <StackPanel>
+        <TextBlock>Add brush entities to the map from a Trigger Maker export, or any VMF entity blocks.</TextBlock>
+        <TextBlock>When saved to a workflow, the export is stored as text in the JSON file.</TextBlock>
+        <TextBlock>Only triggers are supported for now. Other brush entities, such as func_brush, won't work properly.</TextBlock>
+      </StackPanel>
+    </local:JobView.JobDescription>
+
+    <local:JobView.MainContent>
+      <Grid RowDefinitions="3*, 2, 2*" Margin="16">
+        <avaloniaEdit:TextEditor Grid.Row="0" Name="TextEditor" Margin="0 0 0 8" ShowLineNumbers="True"
+                                 FontFamily="{StaticResource Monospace}" />
+        <GridSplitter Grid.Row="1" Height="2" MinHeight="1" ResizeDirection="Rows" />
+        <local:AddBrushEntitiesPreview Grid.Row="2" Margin="0 8 0 0" />
+      </Grid>
+    </local:JobView.MainContent>
+  </local:JobView>
+</UserControl>

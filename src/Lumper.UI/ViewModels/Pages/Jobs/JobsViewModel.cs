@@ -26,6 +26,8 @@ public class JobsViewModel : ViewModelWithView<JobsViewModel, JobsView>
             new JobMenuItem<ReplaceTextureJob>(this, () => new ReplaceTextureJob()),
             new JobMenuItem<StripperFileJob>(this, () => new StripperFileJob()),
             new JobMenuItem<StripperTextJob>(this, () => new StripperTextJob()),
+            new JobMenuItem<AddBrushEntitiesFileJob>(this, () => new AddBrushEntitiesFileJob()),
+            new JobMenuItem<AddBrushEntitiesTextJob>(this, () => new AddBrushEntitiesTextJob()),
             new JobMenuItem<RunExternalToolJob>(this, () => new RunExternalToolJob()),
             new JobMenuItem<AddSkyOcclusionFlagJob>(this, () => new AddSkyOcclusionFlagJob()),
         ];
@@ -79,6 +81,8 @@ public class JobsViewModel : ViewModelWithView<JobsViewModel, JobsView>
         {
             StripperFileJob stripperFile => new StripperFileJobViewModel(stripperFile),
             StripperTextJob stripperText => new StripperTextJobViewModel(stripperText),
+            AddBrushEntitiesFileJob brushEntitiesFile => new AddBrushEntitiesFileJobViewModel(brushEntitiesFile),
+            AddBrushEntitiesTextJob brushEntitiesText => new AddBrushEntitiesTextJobViewModel(brushEntitiesText),
             RunExternalToolJob runExternal => new RunExternalToolJobViewModel(runExternal),
             ReplaceTextureJob changeTexture => new ReplaceTextureJobViewModel(changeTexture),
             RemoveAssetJob removeAsset => new RemoveAssetJobViewModel(removeAsset),

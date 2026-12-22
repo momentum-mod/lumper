@@ -1,0 +1,48 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:vm="using:Lumper.UI.ViewModels.Pages.Jobs"
+             xmlns:materialIcons="clr-namespace:Material.Icons.Avalonia;assembly=Material.Icons.Avalonia"
+             mc:Ignorable="d" d:DesignWidth="800" d:DesignHeight="450"
+             x:Class="Lumper.UI.Views.Pages.Jobs.AddBrushEntitiesPreview"
+             x:DataType="vm:AddBrushEntitiesJobViewModel">
+
+  <Grid RowDefinitions="Auto, Auto, *" RowSpacing="8">
+    <Grid Grid.Row="0" ColumnDefinitions="Auto, *, Auto">
+      <materialIcons:MaterialIcon Grid.Column="0" Kind="Error" Width="24" Height="24" Margin="0 0 8 0" Foreground="IndianRed"
+                                  IsVisible="{Binding Preview.Error, Converter={x:Static ObjectConverters.IsNotNull}, FallbackValue=False}" />
+      <TextBlock Grid.Column="1" Text="{Binding Summary}" FontWeight="Medium" VerticalAlignment="Center" />
+      <CheckBox Grid.Column="2" IsChecked="{Binding DryRun}"
+                ToolTip.Tip="Only check that the entities can be added and log the result, without changing the map">
+        Dry run
+      </CheckBox>
+    </Grid>
+
+    <Panel Grid.Row="1">
+      <SelectableTextBlock Text="{Binding Preview.Error, FallbackValue={x:Null}}" TextWrapping="Wrap"
+                           FontFamily="{StaticResource Monospace}"
+                           IsVisible="{Binding Preview.Error, Converter={x:Static ObjectConverters.IsNotNull}, FallbackValue=False}" />
+      <ScrollViewer MaxHeight="80"
+                    IsVisible="{Binding WarningText, Converter={x:Static ObjectConverters.IsNotNull}}">
+        <SelectableTextBlock Text="{Binding WarningText}" TextWrapping="Wrap" Foreground="Goldenrod"
+                             FontFamily="{StaticResource Monospace}" />
+      </ScrollViewer>
+    </Panel>
+
+    <DataGrid Grid.Row="2" ItemsSource="{Binding Preview.Entities, FallbackValue={x:Null}}" IsReadOnly="True"
+              BorderBrush="#333" BorderThickness="0 1 0 0"
+              IsVisible="{Binding Preview.Entities.Count, FallbackValue=False}">
+      <DataGrid.Columns>
+        <DataGridTextColumn Width="*" Header="Classname" Binding="{Binding ClassName}"
+                            FontFamily="{StaticResource Monospace}" FontSize="14" />
+        <DataGridTextColumn Width="*" Header="Targetname" Binding="{Binding TargetName}"
+                            FontFamily="{StaticResource Monospace}" FontSize="14" />
+        <DataGridTextColumn Width="Auto" Header="Solids" Binding="{Binding Solids}"
+                            FontFamily="{StaticResource Monospace}" FontSize="14" />
+        <DataGridTextColumn Width="Auto" Header="Trigger Maker ID" Binding="{Binding TriggerMakerId}"
+                            FontFamily="{StaticResource Monospace}" FontSize="14" />
+      </DataGrid.Columns>
+    </DataGrid>
+  </Grid>
+</UserControl>
